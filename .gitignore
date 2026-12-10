@@ -6,3 +6,5 @@ update_plan.md
 template.py
 */.ipynb_checkpoints/*
 figures/*
+simulate_hrf_deconvolution.py
+plot_hrf_variability.py

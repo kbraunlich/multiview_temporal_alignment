@@ -1,6 +1,6 @@
 # Multiview Temporal Alignment (MVTA)
 
-Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The simulations of hemodynamic response function (HRF) variability and mixed signals adapt the unfiltered MVTA method from `macman_srm`. Each learns the kernel by minimizing held-out cross-species differences in a deterministic shared response model (SRM).
+Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. 
 
 A practical advantage of MVTA is its robustness to HRF misspecification. When the assumed HRFs match those used to generate the data, double convolution remains a strong baseline across mixtures of shared, species-specific, and subject-specific signals. In the HRF-variability simulation, we vary the BOLD HRF while holding the MION HRF fixed. In the balanced-signal simulation, MVTA achieves higher mean held-out decoding accuracy than canonical double convolution in all ten BOLD HRF mismatch conditions, averaged across three seeds. In practice, double convolution relies on assumed HRFs for both species, so errors in the BOLD and MION HRF models could compound.
 
