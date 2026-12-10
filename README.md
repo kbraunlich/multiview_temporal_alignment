@@ -1,6 +1,6 @@
 # Multiview Temporal Alignment (MVTA)
 
-Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The kernel is learned by minimizing cross-species differences in a shared representational space. That space is a deterministic shared response model (SRM; Chen et al. 2015), rotated and weighted toward BOLD–MION correlation. The notebooks in this repository demonstrate the method on simulated data.
+Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The HRF-variability simulation adapts the unfiltered MVTA method from `macman_srm`. It learns the kernel by minimizing held-out cross-species differences in a deterministic shared response model (SRM). The mixed-signals notebook uses the earlier, correlation-weighted deterministic SRM.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ Learn a convolutional kernel that temporally aligns MION time series with BOLD r
   - ipykernel >= 6.29 (tested 7.4.0)
   - scikit-learn (pulled in by nilearn; tested 1.9.1)
 
-Deterministic SRM is copied from nltools 0.5.1 (originally BrainIAK) into `mvta/srm.py` so this package does not depend on nltools or BrainIAK.
+The deterministic SRM implementation in `mvta/srm.py` is adapted from nltools 0.5.1 (originally BrainIAK).
 
 ## Installation
 
@@ -31,21 +31,18 @@ Typical install time on a normal desktop computer: 2 minutes.
 
 ## Demo
 
-All demo data are simulated; nothing is downloaded. Run the notebooks in this order:
+Start with the HRF-variability simulation on `main`. All data are generated in the notebook.
+
+```bash
+jupyter lab learn_hrf_transform_hrf_variability.ipynb
+```
+
+The first comparison evaluates one BOLD HRF. The final section repeats it across 11 HRF shapes and three seeds. For each candidate kernel and inner training split, MVTA fits deterministic SRM for 20 iterations at the smallest subject voxel count and averages disparity across held-out BOLD–MION pairs. Decoding fits deterministic SRM for 30 iterations on the outer training runs and matches windows of the held-out run using all fitted components. The reference implementations are `funcs_m2b.inner_loop`, `mvta_validation/a_learn_hrftransform_prfRois.py`, and `funcs_ha.time_segment_matching_bwSpecies` in `macman_srm`.
+
+The earlier demos are also available.
 
 1. `learn_hrf_transform_proof_of_principle.ipynb` shows that a MION-to-BOLD kernel exists: one noise-free neural signal is shared by both species. The kernel is learned by minimizing the squared error between BOLD and the convolved MION.
 2. `learn_hrf_transform_mixed_signals.ipynb` adds species-specific and subject-specific signals. MVTA learns the kernel and is compared with double convolution, no multiview (temporal alignment on the mean timecourse across voxels), and no alignment (leave MION and BOLD unchanged). Each method is then evaluated with cross-species stimulus epoch decoding in a shared space.
-3. `learn_hrf_transform_hrf_variability.ipynb` repeats the mixed-signals comparison while varying the BOLD HRF shape.
-
-Example launch:
-
-```bash
-jupyter lab learn_hrf_transform_proof_of_principle.ipynb
-```
-
-Follow each notebook to simulate the data, learn the kernel, and generate the results.
-
-Expected run time for the full demo on a normal desktop computer: about 5 minutes.
 
 ## Instructions for use
 
@@ -61,9 +58,9 @@ from mvta import apply_kernel, learn_kernels
 # run_index:  (n_time,) run labels shared by every view
 ```
 
-Choose a kernel duration that is a multiple of the TR (the notebooks use 15 s). `n_components` is the SRM rank used while learning the kernel.
+Choose a kernel duration that is a multiple of the TR (the notebooks use 15 s).
 
-**2. Perform MVTA.** `learn_kernels` uses nested cross-validation. Each run is held out in turn (outer loop), and the kernel for that fold is scored with leave-one-run-out on the remaining runs (inner loop). On each inner fold it fits SRM, rotates and weights the scores toward BOLD–MION correlation, and measures between-species disparity. It returns one kernel per outer fold, shaped `(n_runs, kernel_length)`. Apply a kernel with `apply_kernel`, which convolves each run separately and z-scores the result:
+**2. Perform MVTA.** `learn_kernels` uses nested cross-validation. Each run is held out in turn (outer loop), and the kernel for that fold is scored with leave-one-run-out on the remaining runs (inner loop). Select `objective="macman_srm"` for unfiltered deterministic SRM. The result has shape `(n_runs, kernel_length)`. Apply a kernel with `apply_kernel`, which convolves each run separately and z-scores the result.
 
 ```python
 kernels = learn_kernels(
@@ -71,8 +68,7 @@ kernels = learn_kernels(
     mion_views,
     run_index,
     kernel_length=kernel_length,
-    objective="multiview",
-    n_components=kernel_n_components,
+    objective="macman_srm",
 )
 
 # kernels[i] was learned with run i held out; apply one of those kernels
@@ -81,7 +77,7 @@ mion_aligned = [apply_kernel(view, kernels[0], run_index) for view in mion_views
 
 **3. Perform hyperalignment.** After the MION series have been temporally transformed, project the two groups into a shared space with a spatial hyperalignment method of your choice. Fit that model on training runs and apply it to held-out runs, using the same outer run split as the kernel. 
 
-The package includes `decode_methods` for cross-species stimulus epoch decoding, which is how the notebooks evaluate temporal alignment after hyperalignment. That evaluation uses SRM plus the same correlation rotation, with a time-shift null to drop directions that are not shared above chance.
+The HRF-variability notebook calls `decode_methods(..., protocol="macman_srm", n_components=50)` to evaluate every temporal preparation with the same unfiltered shared space and chance-corrected stimulus epoch decoding metric.
 
 ## Cite
 

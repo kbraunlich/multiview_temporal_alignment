@@ -39,8 +39,10 @@ def cross_species_loss(
 ):
     """Mean held-out between-species disparity for one candidate kernel.
 
-    ``objective`` is ``"multiview"``, ``"voxel_average"``, or ``"no_alignment"``.
-    The multiview objective fits SRM on the inner training runs, rotates and
+    ``"macman_srm"`` fits deterministic SRM for 20 iterations on the inner
+    training runs and compares the held-out scores directly. Its default rank
+    is the voxel count of the smallest view, as in funcs_m2b.inner_loop.
+    The legacy ``"multiview"`` objective fits SRM on the inner training runs, rotates and
     weights the scores toward BOLD–MION correlation, and scores the inner test
     run. That kernel-learning space is separate from the SED shared space.
     """
@@ -57,6 +59,12 @@ def cross_species_loss(
             losses.append(mean_cross_disparity(bold_test, mion_test))
         elif objective == "no_alignment":
             losses.append(mean_cross_disparity(bold_test, mion_test))
+        elif objective == "macman_srm":
+            views = list(bold_views) + corrected
+            rank = min(v.shape[1] for v in views) if n_components is None else n_components
+            model = SRMSpace(rank, n_iter=20).fit([v[train] for v in views])
+            scores = model.transform(bold_test + mion_test)
+            losses.append(mean_cross_disparity(scores[:len(bold_test)], scores[len(bold_test):]))
         elif objective == "multiview":
             if n_components is None:
                 raise ValueError(
@@ -73,7 +81,7 @@ def cross_species_loss(
             )
         else:
             raise ValueError(
-                "objective must be 'multiview', 'voxel_average', or 'no_alignment'."
+                "objective must be 'macman_srm', 'multiview', 'voxel_average', or 'no_alignment'."
             )
     return float(np.mean(losses))
 
@@ -98,7 +106,7 @@ def learn_kernels(
     order. Each row was fit with that run held out. BFGS starts from a flat
     kernel that sums to one. For the multiview objective, every objective
     evaluation refits SRM on every inner fold, so the full default settings
-    are slow. ``n_components`` is the SRM rank used only for that objective.
+    are slow. ``n_components`` controls the rank for the SRM objectives.
 
     The shared-space loss is unchanged when the kernel is multiplied by -1,
     because the shared space absorbs that sign. When both HRFs are passed, each
@@ -117,6 +125,8 @@ def learn_kernels(
     if bold_hrf is not None:
         reference = _mion_to_bold_kernel(bold_hrf, mion_hrf, kernel_length)
     runs = np.unique(run_index)
+    if objective == "macman_srm" and runs.size < 3:
+        raise ValueError("macman_srm kernel learning needs at least 3 runs for nested cross-validation.")
     initial = np.ones(kernel_length) / kernel_length
     kernels = []
     for fold, test_run in enumerate(runs, start=1):

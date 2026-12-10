@@ -30,7 +30,8 @@ def decode_methods(
     bold_kernels=None,
     n_components,
     win_size=10,
-    filter_shared=True,
+    filter_shared=None,
+    protocol="default",
     random_state=0,
     verbose=True,
 ):
@@ -57,9 +58,19 @@ def decode_methods(
     ``random_state`` seeds the filter's time-shift null.
 
     Returns a dict from label to an array of chance-corrected accuracy per run.
+
+    ``protocol="macman_srm"`` uses 30 iterations of deterministic SRM and
+    the unfiltered segment matching in macman_srm/funcs_ha.py. In the
+    default protocol the cross-species filter is enabled unless disabled.
     """
     run_index = np.asarray(run_index)
     runs = np.unique(run_index)
+    if protocol not in {"default", "macman_srm"}:
+        raise ValueError("Unknown decoding protocol.")
+    if filter_shared is None:
+        filter_shared = protocol == "default"
+    if protocol == "macman_srm" and filter_shared:
+        raise ValueError("The macman_srm protocol requires unfiltered SRM scores.")
     bold_kernels = {} if bold_kernels is None else dict(bold_kernels)
     unknown_labels = set(bold_kernels) - set(kernels)
     if unknown_labels:
@@ -84,7 +95,7 @@ def decode_methods(
     if verbose:
         filter_label = "with" if filter_shared else "without"
         print(
-            f"SED spatial alignment: SRM, {n_components} components, "
+            f"SED spatial alignment: deterministic SRM, {n_components} components, "
             f"{filter_label} the cross-species filter",
             flush=True,
         )
@@ -113,12 +124,17 @@ def decode_methods(
             views = list(prepared_bold) + list(prepared_mion)
 
             if not filter_shared:
-                model = SRMSpace(n_components).fit([v[~test] for v in views])
+                n_iter = 30 if protocol == "macman_srm" else 10
+                model = SRMSpace(n_components, n_iter=n_iter).fit([v[~test] for v in views])
                 shared = model.transform([v[test] for v in views])
-                correlations = _cross_species_correlations(
-                    shared[:n_bold], shared[n_bold:], win_size
-                )
-                results[label].append(_two_way_accuracy(correlations, win_size))
+                if protocol == "macman_srm":
+                    score = _macman_segment_accuracy(shared, n_bold, win_size)
+                else:
+                    correlations = _cross_species_correlations(
+                        shared[:n_bold], shared[n_bold:], win_size
+                    )
+                    score = _two_way_accuracy(correlations, win_size)
+                results[label].append(score)
                 continue
 
             summed = None
@@ -162,6 +178,33 @@ def decode_methods(
         for label, counts in identified.items():
             print(f"  {label:20s} {np.mean(counts):.1f} of {n_components}", flush=True)
     return {label: np.asarray(values) for label, values in results.items()}
+
+
+def _macman_segment_accuracy(shared, n_bold, win_size):
+    """Mean subject accuracy minus chance from funcs_ha.time_segment_matching_bwSpecies."""
+    n_segments = shared[0].shape[0] - win_size
+    if win_size < 1 or n_segments < 1:
+        raise ValueError("win_size must be positive and shorter than the held-out run.")
+
+    def window_vectors(view):
+        windows = np.hstack([view[lag:lag + n_segments] for lag in range(win_size)])
+        windows -= windows.mean(axis=1, keepdims=True)
+        norms = np.linalg.norm(windows, axis=1, keepdims=True)
+        return windows / np.where(norms > 0, norms, 1.0)
+
+    bold, mion = shared[:n_bold], shared[n_bold:]
+    index = np.arange(n_segments)
+    distance = np.abs(index[:, None] - index)
+    overlap = (distance > 0) & (distance < win_size)
+    scores = []
+    for subjects, other in ((bold, mion), (mion, bold)):
+        reference = window_vectors(np.mean(other, axis=0))
+        for subject in subjects:
+            corr = window_vectors(subject) @ reference.T
+            corr[overlap] = -np.inf
+            for axis in (0, 1):
+                scores.append(np.mean(corr.argmax(axis=axis) == index))
+    return float(np.mean(scores) - 1 / (n_segments + 1))
 
 
 def _cross_species_correlations(bold_shared, mion_shared, win_size, column_weights=None):
