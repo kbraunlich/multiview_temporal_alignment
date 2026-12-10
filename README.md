@@ -1,8 +1,8 @@
 # Multiview Temporal Alignment (MVTA)
 
-Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The kernel is learned by minimizing cross-species differences in a shared representational space. That space is a deterministic shared response model (SRM; Chen et al. 2015), rotated and weighted toward BOLD–MION correlation. The notebooks in this repository demonstrate the method on simulated data.
+Learn a convolutional kernel that temporally aligns MION time series with BOLD responses to account for differences in the hemodynamic response function (HRF). The kernel is learned by minimizing cross-species differences in a shared representational space. That space is a deterministic shared response model (SRM; Chen et al. 2015), rotated and weighted toward BOLD–MION correlation. The notebooks in this repository demonstrate the method on simulated data.
 
-The optional SVD weighting on the `development` branch emphasizes signal shared across species. In each cross-validation fold, the method computes the cross-covariance matrix of standardized BOLD and MION SRM components for each cross-species subject pair in the training data. It averages these matrices and uses the SVD of the mean matrix to learn a rotation for each species. During kernel learning, each singular value weights the corresponding rotated BOLD and MION components according to their cross-species covariance in the training data. For decoding, the method adjusts these weights using a time-shift null distribution, assigning zero weight to directions whose cross-species covariance does not exceed the null threshold. The learned rotations and adjusted weights are then applied to the held-out run.
+The optional weighting on the `development` branch uses singular value decomposition (SVD) to emphasize signal shared across species. In each cross-validation fold, the method computes the cross-covariance matrix of standardized BOLD and MION SRM components for each cross-species subject pair in the training data. It averages these matrices and uses the SVD of the mean matrix to learn a rotation for each species. During kernel learning, each singular value weights the corresponding rotated BOLD and MION components according to their cross-species covariance in the training data. For decoding, the method adjusts these weights using a time-shift null distribution, assigning zero weight to directions whose cross-species covariance does not exceed the null threshold. The learned rotations and adjusted weights are then applied to the held-out run.
 
 ## Requirements
 
@@ -35,8 +35,8 @@ Typical install time on a normal desktop computer: 2 minutes.
 
 All demo data are simulated; nothing is downloaded. Run the notebooks in this order:
 
-1. `learn_hrf_transform_proof_of_principle.ipynb` shows that a MION-to-BOLD kernel exists: one noise-free neural signal is shared by both species. The kernel is learned by minimizing the squared error between BOLD and the convolved MION.
-2. `learn_hrf_transform_mixed_signals.ipynb` adds species-specific and subject-specific signals. MVTA learns the kernel and is compared with double convolution, no multiview (temporal alignment on the mean timecourse across voxels), and no alignment (leave MION and BOLD unchanged). Each method is then evaluated with cross-species stimulus epoch decoding in a shared space.
+1. `learn_hrf_transform_proof_of_principle.ipynb` fits a MION-to-BOLD kernel by minimizing squared error. In the noise-free simulation with one shared neural signal, a 15-second kernel explains 98.77% of the BOLD variance.
+2. `learn_hrf_transform_mixed_signals.ipynb` adds species-specific and subject-specific signals. MVTA learns the kernel and is compared with double convolution, no multiview (temporal alignment on the mean time course across voxels), and no alignment (leave MION and BOLD unchanged). Each method is then evaluated with cross-species stimulus epoch decoding in a shared space.
 3. `learn_hrf_transform_hrf_variability.ipynb` repeats the mixed-signals comparison while varying the BOLD HRF shape.
 
 Example launch:
@@ -47,7 +47,7 @@ jupyter lab learn_hrf_transform_proof_of_principle.ipynb
 
 Follow each notebook to simulate the data, learn the kernel, and generate the results.
 
-Expected run time for the full demo on a normal desktop computer: about 5 minutes.
+On the machine used for the saved runs, the HRF-variability notebook took about 9 minutes, and the three notebooks together took about 12 minutes.
 
 ## Instructions for use
 
@@ -65,7 +65,7 @@ from mvta import apply_kernel, learn_kernels
 
 Choose a kernel duration that is a multiple of the TR (the notebooks use 15 s). `n_components` is the SRM rank used while learning the kernel.
 
-**2. Perform MVTA.** `learn_kernels` uses nested cross-validation. Each run is held out in turn (outer loop), and the kernel for that fold is scored with leave-one-run-out on the remaining runs (inner loop). On each inner fold it fits SRM, rotates and weights the scores toward BOLD–MION correlation, and measures between-species disparity. It returns one kernel per outer fold, shaped `(n_runs, kernel_length)`. Apply a kernel with `apply_kernel`, which convolves each run separately and z-scores the result:
+**2. Perform MVTA.** `learn_kernels` uses nested cross-validation. Each run is held out in turn (outer loop), and the kernel for that fold is scored with leave-one-run-out on the remaining runs (inner loop). On each inner fold, it fits SRM, rotates and weights the scores toward BOLD–MION correlation, and measures between-species disparity. It returns one kernel per outer fold, shaped `(n_runs, kernel_length)`. Apply a kernel with `apply_kernel`, which convolves each run separately and z-scores the result:
 
 ```python
 kernels = learn_kernels(
