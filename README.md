@@ -2,6 +2,8 @@
 
 Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The kernel is learned by minimizing cross-species differences in a shared representational space. That space is a deterministic shared response model (SRM; Chen et al. 2015), rotated and weighted toward BOLD–MION correlation. The notebooks in this repository demonstrate the method on simulated data.
 
+The optional SVD weighting on the `development` branch emphasizes signal shared across species. In each cross-validation fold, the method computes the cross-covariance matrix of standardized BOLD and MION SRM components for each cross-species subject pair in the training data. It averages these matrices and uses the SVD of the mean matrix to learn a rotation for each species. During kernel learning, each singular value weights the corresponding rotated BOLD and MION components according to their cross-species covariance in the training data. For decoding, the method adjusts these weights using a time-shift null distribution, assigning zero weight to directions whose cross-species covariance does not exceed the null threshold. The learned rotations and adjusted weights are then applied to the held-out run.
+
 ## Requirements
 
 - **Operating system.** Any OS that runs Python 3.11 or newer. Tested on Ubuntu 26.04.1 LTS.
