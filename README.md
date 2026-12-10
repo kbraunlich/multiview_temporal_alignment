@@ -1,6 +1,6 @@
 # Multiview Temporal Alignment (MVTA)
 
-Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The HRF-variability simulation adapts the unfiltered MVTA method from `macman_srm`. It learns the kernel by minimizing held-out cross-species differences in a deterministic shared response model (SRM). The mixed-signals notebook uses the earlier, correlation-weighted deterministic SRM.
+Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The HRF-variability and mixed-signals simulations adapt the unfiltered MVTA method from `macman_srm`. Each learns the kernel by minimizing held-out cross-species differences in a deterministic shared response model (SRM).
 
 ## Requirements
 
@@ -39,7 +39,7 @@ jupyter lab learn_hrf_transform_hrf_variability.ipynb
 
 The first comparison evaluates one BOLD HRF. The final section repeats it across 11 HRF shapes and three seeds. For each candidate kernel and inner training split, MVTA fits deterministic SRM for 20 iterations at the smallest subject voxel count and averages disparity across held-out BOLD–MION pairs. Decoding fits deterministic SRM for 30 iterations on the outer training runs and matches windows of the held-out run using all fitted components. The reference implementations are `funcs_m2b.inner_loop`, `mvta_validation/a_learn_hrftransform_prfRois.py`, and `funcs_ha.time_segment_matching_bwSpecies` in `macman_srm`.
 
-The earlier demos are also available.
+Two other notebooks explore kernel recovery and signal composition.
 
 1. `learn_hrf_transform_proof_of_principle.ipynb` shows that a MION-to-BOLD kernel exists: one noise-free neural signal is shared by both species. The kernel is learned by minimizing the squared error between BOLD and the convolved MION.
 2. `learn_hrf_transform_mixed_signals.ipynb` adds species-specific and subject-specific signals. MVTA learns the kernel and is compared with double convolution, no multiview (temporal alignment on the mean timecourse across voxels), and no alignment (leave MION and BOLD unchanged). Each method is then evaluated with cross-species stimulus epoch decoding in a shared space.
@@ -77,7 +77,7 @@ mion_aligned = [apply_kernel(view, kernels[0], run_index) for view in mion_views
 
 **3. Perform hyperalignment.** After the MION series have been temporally transformed, project the two groups into a shared space with a spatial hyperalignment method of your choice. Fit that model on training runs and apply it to held-out runs, using the same outer run split as the kernel. 
 
-The HRF-variability notebook calls `decode_methods(..., protocol="macman_srm", n_components=50)` to evaluate every temporal preparation with the same unfiltered shared space and chance-corrected stimulus epoch decoding metric.
+Both simulation notebooks call `decode_methods(..., protocol="macman_srm", n_components=50)` to evaluate every temporal preparation with the same unfiltered shared space and chance-corrected stimulus epoch decoding metric.
 
 ## Cite
 
