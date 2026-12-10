@@ -2,6 +2,10 @@
 
 Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The HRF-variability and mixed-signals simulations adapt the unfiltered MVTA method from `macman_srm`. Each learns the kernel by minimizing held-out cross-species differences in a deterministic shared response model (SRM).
 
+A practical advantage of MVTA is its robustness to HRF misspecification. When the assumed HRFs match those used to generate the data, double convolution remains a strong baseline across mixtures of shared, species-specific, and subject-specific signals. In the HRF-variability simulation, we vary the BOLD HRF while holding the MION HRF fixed. In all ten conditions in which the assumed BOLD HRF differs from the generating HRF, MVTA achieves higher held-out cross-species decoding accuracy than canonical double convolution (averaged across three random seeds). In practice, double convolution relies on assumed HRFs for both species, so errors in the BOLD and MION HRF models could compound.
+
+The `development` branch implements optional SVD weighting to emphasize signal shared across species.
+
 ## Requirements
 
 - **Operating system.** Any OS that runs Python 3.11 or newer. Tested on Ubuntu 26.04.1 LTS.
