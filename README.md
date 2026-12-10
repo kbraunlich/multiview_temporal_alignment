@@ -51,6 +51,8 @@ On the machine used for the saved runs, the HRF-variability notebook took about 
 
 ## Instructions for use
 
+**How many runs do I need?** SVD-weighted decoding requires **at least three distinct runs per subject**. In each split, one run calibrates the SVD rotations and weights, one tests stimulus epoch decoding, and the remaining runs are used to fit the SRM.
+
 `mvta` takes already-extracted 2-D NumPy arrays shaped `(n_time, n_voxels)`, not NIfTI or CIFTI files. The number of time points must be the same across views; the number of voxels can differ. Both groups should have watched the same stimulus, sampled at the same TR. For each subject, runs are stacked vertically (along the time axis) in the same order, so `n_time` is the total number of time points across runs.
 
 **1. Pass in the data.** Collect the BOLD subjects in one list and the MION subjects in another. `run_index` is a 1-D array of length `n_time` that labels the run of each row.
