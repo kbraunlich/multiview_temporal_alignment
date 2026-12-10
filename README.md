@@ -1,10 +1,10 @@
 # Multiview Temporal Alignment (MVTA)
 
-Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The HRF-variability and mixed-signals simulations adapt the unfiltered MVTA method from `macman_srm`. Each learns the kernel by minimizing held-out cross-species differences in a deterministic shared response model (SRM).
+Learn a convolutional kernel that temporally aligns MION time series with BOLD responses. The simulations of hemodynamic response function (HRF) variability and mixed signals adapt the unfiltered MVTA method from `macman_srm`. Each learns the kernel by minimizing held-out cross-species differences in a deterministic shared response model (SRM).
 
-A practical advantage of MVTA is its robustness to HRF misspecification. When the assumed HRFs match those used to generate the data, double convolution remains a strong baseline across mixtures of shared, species-specific, and subject-specific signals. In the HRF-variability simulation, we vary the BOLD HRF while holding the MION HRF fixed. In all ten conditions in which the assumed BOLD HRF differs from the generating HRF, MVTA achieves higher held-out cross-species decoding accuracy than canonical double convolution (averaged across three random seeds). In practice, double convolution relies on assumed HRFs for both species, so errors in the BOLD and MION HRF models could compound.
+A practical advantage of MVTA is its robustness to HRF misspecification. When the assumed HRFs match those used to generate the data, double convolution remains a strong baseline across mixtures of shared, species-specific, and subject-specific signals. In the HRF-variability simulation, we vary the BOLD HRF while holding the MION HRF fixed. In the balanced-signal simulation, MVTA achieves higher mean held-out decoding accuracy than canonical double convolution in all ten BOLD HRF mismatch conditions, averaged across three seeds. In practice, double convolution relies on assumed HRFs for both species, so errors in the BOLD and MION HRF models could compound.
 
-The `development` branch implements optional SVD weighting to emphasize signal shared across species.
+The `development` branch uses singular value decomposition (SVD) to optionally weight directions that carry signal shared across species.
 
 ## Requirements
 
@@ -45,8 +45,8 @@ The first comparison evaluates one BOLD HRF. The final section repeats it across
 
 Two other notebooks explore kernel recovery and signal composition.
 
-1. `learn_hrf_transform_proof_of_principle.ipynb` shows that a MION-to-BOLD kernel exists: one noise-free neural signal is shared by both species. The kernel is learned by minimizing the squared error between BOLD and the convolved MION.
-2. `learn_hrf_transform_mixed_signals.ipynb` adds species-specific and subject-specific signals. MVTA learns the kernel and is compared with double convolution, no multiview (temporal alignment on the mean timecourse across voxels), and no alignment (leave MION and BOLD unchanged). Each method is then evaluated with cross-species stimulus epoch decoding in a shared space.
+1. `learn_hrf_transform_proof_of_principle.ipynb` fits a MION-to-BOLD kernel by minimizing squared error. In the noise-free simulation with one shared neural signal, a 15-second kernel explains 98.77% of the BOLD variance.
+2. `learn_hrf_transform_mixed_signals.ipynb` adds species-specific and subject-specific signals. MVTA learns the kernel and is compared with double convolution, no multiview (temporal alignment on the mean time course across voxels), and no alignment (leave MION and BOLD unchanged). Each method is then evaluated with cross-species stimulus epoch decoding in a shared space.
 
 ## Instructions for use
 
@@ -81,7 +81,7 @@ mion_aligned = [apply_kernel(view, kernels[0], run_index) for view in mion_views
 
 **3. Perform hyperalignment.** After the MION series have been temporally transformed, project the two groups into a shared space with a spatial hyperalignment method of your choice. Fit that model on training runs and apply it to held-out runs, using the same outer run split as the kernel. 
 
-Both simulation notebooks call `decode_methods(..., protocol="macman_srm", n_components=50)` to evaluate every temporal preparation with the same unfiltered shared space and chance-corrected stimulus epoch decoding metric.
+Both simulation notebooks call `decode_methods(..., protocol="macman_srm", n_components=50)` to evaluate every temporal preparation with the same unfiltered SRM fitting and decoding procedure. Each temporal preparation has its own SRM fit and is evaluated by chance-corrected stimulus epoch decoding.
 
 ## Cite
 
